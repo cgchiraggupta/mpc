@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>YE MPC</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--era:#c82000;--label:#4a4038;--screen:#88ff44;--screendim:#2a4a18}
+html,body{
+  height:100%;background:#111;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;touch-action:none;
+  user-select:none;-webkit-user-select:none;
+  font-family:'Share Tech Mono',monospace;
+}
+.machine{
+  width:min(96vw,560px);
+  background:linear-gradient(155deg,#d6cdc1 0%,#b8b0a4 55%,#a8a098 100%);
+  border-radius:10px;padding:14px 14px 18px;
+  box-shadow:0 0 0 1px #8a8278,0 4px 0 #6a6258,0 8px 0 #5a5248,0 14px 32px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.4);
+}
+.top{display:flex;gap:10px;margin-bottom:10px;align-items:stretch}
+.brand{display:flex;flex-direction:column;justify-content:space-between;min-width:70px}
+.brand-akai{font-family:'Bebas Neue',sans-serif;font-size:clamp(20px,5vw,28px);color:#e8380a;letter-spacing:2px;line-height:1}
+.brand-model{font-size:7px;color:var(--label);letter-spacing:.4px;line-height:1.5}
+.brand-ye{font-family:'Bebas Neue',sans-serif;font-size:clamp(12px,3vw,16px);color:#2a2018;letter-spacing:3px;opacity:.55}
+.lcd{
+  flex:1;background:#0b160b;border-radius:4px;
+  border:2px solid #1a2e1a;
+  box-shadow:inset 0 2px 10px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.1);
+  padding:7px 10px 6px;
+  display:flex;flex-direction:column;justify-content:space-between;min-height:66px;
+}
+.lcd-top{display:flex;justify-content:space-between;align-items:flex-start}
+.lcd-name{font-size:clamp(11px,2.8vw,16px);color:var(--screen);text-shadow:0 0 7px rgba(136,255,68,.5);letter-spacing:1px;line-height:1.2}
+.lcd-info{font-size:clamp(7px,1.6vw,9px);color:#336622;text-align:right;line-height:1.8;white-space:pre}
+.lcd-bar{display:flex;gap:2px;align-items:flex-end;height:11px;margin-top:4px}
+.lcd-seg{flex:1;background:var(--screendim);border-radius:1px;height:2px;transition:height .03s,background .03s}
+.disk{
+  background:linear-gradient(135deg,#ede5d5,#d5c8b5);border-radius:3px;padding:3px 7px;
+  font-size:7px;color:#3a2a18;letter-spacing:.4px;border:1px solid #baa888;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:5px;
+}
+.floppy{display:flex;flex-direction:column;gap:5px;align-items:center}
+.floppy-slot{width:32px;height:7px;background:#181410;border-radius:1px;border:1px solid #0a0806;box-shadow:inset 0 1px 3px rgba(0,0,0,.9)}
+.floppy-lbl{font-size:6px;color:var(--label);text-transform:uppercase;letter-spacing:.4px}
+.led{width:7px;height:7px;border-radius:50%;background:#44ff22;box-shadow:0 0 5px #44ff22;animation:lp 2.5s ease-in-out infinite;margin-top:2px}
+@keyframes lp{0%,100%{opacity:1}50%{opacity:.6}}
+.tabs{display:flex;gap:3px;margin-bottom:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:1px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{
+  flex-shrink:0;padding:4px 8px;border-radius:3px 3px 0 0;
+  background:linear-gradient(180deg,#b2aaa0,#a2a098);
+  border:1px solid #8a8278;border-bottom:none;
+  font-size:clamp(6px,1.4vw,8px);color:var(--label);
+  cursor:pointer;text-transform:uppercase;letter-spacing:.4px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22);transition:all .1s;
+  -webkit-tap-highlight-color:transparent;
+}
+.tab.on{
+  background:linear-gradient(180deg,#e8ddd0,#d5c8bc);color:#111;font-weight:700;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 -2px 0 var(--era);
+}
+.pad-section{
+  background:linear-gradient(180deg,#232018,#191610);border-radius:6px;padding:9px;
+  border:2px solid #121009;box-shadow:inset 0 2px 10px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.07);
+  margin-bottom:9px;
+}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:5px;aspect-ratio:1}
+.pad{
+  position:relative;
+  background:linear-gradient(180deg,#2c2620,#1c1810);
+  border-radius:3px;border:1px solid #100e08;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;overflow:hidden;-webkit-tap-highlight-color:transparent;
+  box-shadow:0 3px 0 #080604,0 4px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.05);
+  transition:transform .05s,box-shadow .05s;
+}
+.pad::after{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at 38% 28%,rgba(255,255,255,.07) 0%,transparent 65%);
+  border-radius:inherit;pointer-events:none;
+}
+.pad.hit{transform:translateY(2px);box-shadow:0 1px 0 #080604,inset 0 1px 4px rgba(0,0,0,.5)}
+.pad-glow{position:absolute;inset:0;border-radius:inherit;opacity:0;transition:opacity .07s;pointer-events:none}
+.pad.hit .pad-glow{opacity:1}
+.pad-num{position:absolute;top:3px;left:4px;font-size:clamp(6px,1.3vw,8px);color:rgba(255,255,255,.18);line-height:1}
+.pad-name{font-size:clamp(6px,1.4vw,8px);color:rgba(255,255,255,.62);text-align:center;text-transform:uppercase;letter-spacing:.3px;line-height:1.3;z-index:1;padding:0 3px}
+.pad-sub{font-size:clamp(5px,1.1vw,7px);color:var(--era);text-transform:uppercase;letter-spacing:.4px;z-index:1;opacity:.85;margin-top:1px}
+.bottom{display:flex;gap:8px;align-items:center}
+.knobs{display:flex;gap:8px}
+.knob-unit{display:flex;flex-direction:column;align-items:center;gap:3px}
+.knob{
+  width:clamp(24px,5.5vw,32px);height:clamp(24px,5.5vw,32px);border-radius:50%;
+  background:radial-gradient(circle at 36% 30%,#5e5448,#221810);
+  border:2px solid #181410;box-shadow:0 2px 4px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.08);
+  position:relative;cursor:ns-resize;touch-action:none;
+}
+.knob-dot{position:absolute;width:2px;height:7px;background:#ddd0b8;border-radius:1px;top:4px;left:50%;transform:translateX(-50%);transform-origin:center 9px}
+.knob-lbl{font-size:6.5px;color:var(--label);letter-spacing:.4px;text-transform:uppercase}
+.transport{display:flex;flex-direction:column;gap:3px;margin-left:auto}
+.trow{display:flex;gap:3px}
+.tbtn{
+  width:clamp(20px,4.5vw,26px);height:clamp(14px,3vw,18px);
+  background:linear-gradient(180deg,#686058,#484038);border-radius:2px;border:1px solid #282018;
+  display:flex;align-items:center;justify-content:center;font-size:7px;color:#c0b0a0;
+  cursor:pointer;box-shadow:0 2px 0 #181410,inset 0 1px 0 rgba(255,255,255,.07);
+  transition:all .07s;-webkit-tap-highlight-color:transparent;letter-spacing:.3px;
+}
+.tbtn:active,.tbtn.lit{transform:translateY(1px);box-shadow:0 1px 0 #181410;background:linear-gradient(180deg,#e8380a,#981e04);color:#fff}
+.tbtn.rec{color:#ff4a4a}
+.tbtn.rec.lit{background:linear-gradient(180deg,#ff2200,#990000);color:#fff}
+.strip{display:flex;justify-content:space-between;margin-top:7px;padding-top:5px;border-top:1px solid rgba(0,0,0,.18)}
+.serial{font-size:6px;color:rgba(0,0,0,.2);letter-spacing:1px}
+.loader{
+  position:fixed;inset:0;background:rgba(0,0,0,.92);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:999;gap:14px;transition:opacity .4s;
+}
+.loader-title{font-family:'Bebas Neue',sans-serif;font-size:36px;color:#e8380a;letter-spacing:4px}
+.loader-sub{font-size:11px;color:#88ff44;letter-spacing:1px;text-align:center}
+.loader-bar{width:220px;height:4px;background:#222;border-radius:2px;overflow:hidden}
+.loader-fill{height:100%;background:#88ff44;width:0%;transition:width .15s;border-radius:2px}
+.tap-btn{
+  margin-top:8px;padding:10px 28px;
+  background:linear-gradient(180deg,#e8380a,#981e04);
+  border-radius:4px;font-family:'Bebas Neue',sans-serif;
+  font-size:20px;color:#fff;letter-spacing:3px;cursor:pointer;
+  box-shadow:0 4px 16px rgba(232,56,10,.4);
+  display:none;animation:pulse .9s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+.loader.gone{opacity:0;pointer-events:none}
+@keyframes rip{to{transform:scale(3.5);opacity:0}}
+.rip{position:absolute;border-radius:50%;width:28px;height:28px;margin:-14px;top:50%;left:50%;pointer-events:none;animation:rip .3s ease-out forwards}
+.vol-bar{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+  background:rgba(0,0,0,.7);border:1px solid #333;border-radius:20px;
+  padding:6px 16px;font-size:10px;color:#88ff44;letter-spacing:1px;
+  opacity:0;transition:opacity .3s;pointer-events:none;z-index:100;
+}
+.vol-bar.show{opacity:1}
+</style>
+</head>
+<body>
+
+<div class="loader" id="loader">
+  <div class="loader-title">YE MPC</div>
+  <div class="loader-sub" id="lsub">INITIALIZING…</div>
+  <div class="loader-bar"><div class="loader-fill" id="lfill"></div></div>
+  <div class="tap-btn" id="tapBtn">TAP TO PLAY</div>
+</div>
+
+<div class="vol-bar" id="volBar">VOL 80%</div>
+
+<div class="machine">
+  <div class="top">
+    <div class="brand">
+      <div><div class="brand-akai">AKAI</div><div class="brand-model">MPC2000XL<br>MUSIC PRODUCTION</div></div>
+      <div class="brand-ye">YE EDITION</div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:5px">
+      <div class="lcd">
+        <div class="lcd-top">
+          <div class="lcd-name" id="lcdName">RUNAWAY</div>
+          <div class="lcd-info" id="lcdInfo">87 BPM&#10;Fm · 2010</div>
+        </div>
+        <div class="lcd-bar" id="lcdBar"></div>
+      </div>
+      <div class="disk" id="disk">▶ MY BEAUTIFUL DARK TWISTED FANTASY</div>
+    </div>
+    <div class="floppy">
+      <div class="floppy-slot"></div>
+      <div class="floppy-lbl">DISK</div>
+      <div class="led"></div>
+    </div>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div class="pad-section"><div class="grid" id="grid"></div></div>
+  <div class="bottom">
+    <div class="knobs" id="knobs"></div>
+    <div class="transport">
+      <div class="trow">
+        <div class="tbtn" id="btnPlay">▶</div>
+        <div class="tbtn" id="btnStop">■</div>
+        <div class="tbtn rec" id="btnRec">●</div>
+      </div>
+      <div class="trow">
+        <div class="tbtn">UNDO</div><div class="tbtn">OVER</div><div class="tbtn">BANK</div>
+      </div>
+    </div>
+  </div>
+  <div class="strip">
+    <div class="serial">S/N: YE-2000XL-001977</div>
+    <div class="serial">MADE IN CHICAGO, IL</div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tone@14.7.77/build/Tone.js"></script>
+<script>
+if (typeof Tone === 'undefined') {
+  document.getElementById('lsub').textContent = 'ERROR: AUDIO ENGINE FAILED. RELOAD PAGE.';
+  throw new Error('Tone.js failed to load');
+}
+
+const comp = new Tone.Compressor(-8, 4).toDestination();
+
+let pianoReady = false;
+const piano = new Tone.Sampler({
+  urls: {
+    "C3": "C3.mp3", "D#3": "Ds3.mp3", "F#3": "Fs3.mp3", "A3": "A3.mp3",
+    "C4": "C4.mp3", "D#4": "Ds4.mp3", "F#4": "Fs4.mp3", "A4": "A4.mp3",
+    "C5": "C5.mp3"
+  },
+  baseUrl: "https://tonejs.github.io/audio/salamander/",
+  release: 1,
+  onload: () => { pianoReady = true; }
+}).connect(comp);
+
+const pianoFB = new Tone.PolySynth(Tone.Synth, {
+  maxPolyphony: 16,
+  oscillator: { type: "triangle" },
+  envelope: { attack: 0.02, decay: 0.8, sustain: 0.3, release: 1.5 },
+  volume: -4
+}).connect(comp);
+
+const horn = new Tone.PolySynth(Tone.Synth, {
+  maxPolyphony: 12,
+  oscillator: { type: "sawtooth" },
+  envelope: { attack: 0.015, decay: 0.3, sustain: 0.35, release: 0.5 },
+  volume: -6
+}).connect(comp);
+
+const cold = new Tone.PolySynth(Tone.FMSynth, {
+  maxPolyphony: 8,
+  harmonicity: 3,
+  modulationIndex: 10,
+  oscillator: { type: "triangle" },
+  envelope: { attack: 0.01, decay: 0.5, sustain: 0.2, release: 1.0 },
+  modulation: { type: "square" },
+  modulationEnvelope: { attack: 0.3, decay: 0, sustain: 1, release: 0.5 },
+  volume: -8
+}).connect(comp);
+
+const choir = new Tone.PolySynth(Tone.Synth, {
+  maxPolyphony: 8,
+  oscillator: { type: "sine" },
+  envelope: { attack: 0.4, decay: 0.5, sustain: 0.6, release: 2.0 },
+  volume: -6
+}).connect(comp);
+
+const gtr = new Tone.PolySynth(Tone.Synth, {
+  maxPolyphony: 8,
+  oscillator: { type: "fatsawtooth", spread: 20, count: 3 },
+  envelope: { attack: 0.005, decay: 0.6, sustain: 0.12, release: 0.4 },
+  volume: -8
+}).connect(comp);
+
+const kick = new Tone.MembraneSynth({
+  pitchDecay: 0.05, octaves: 8,
+  oscillator: { type: "sine" },
+  envelope: { attack: 0.001, decay: 0.4, sustain: 0.01, release: 1.4 },
+  volume: 2
+}).connect(comp);
+
+const sub = new Tone.MembraneSynth({
+  pitchDecay: 0.08, octaves: 4,
+  oscillator: { type: "sine" },
+  envelope: { attack: 0.001, decay: 1.2, sustain: 0.15, release: 1.8 },
+  volume: 4
+}).connect(comp);
+
+const bass = new Tone.Synth({
+  oscillator: { type: "sine" },
+  envelope: { attack: 0.01, decay: 0.3, sustain: 0.4, release: 0.6 },
+  volume: 0
+}).connect(comp);
+
+const snare = new Tone.NoiseSynth({
+  noise: { type: "white" },
+  envelope: { attack: 0.001, decay: 0.18, sustain: 0, release: 0.08 },
+  volume: -2
+}).connect(comp);
+
+const clap = new Tone.NoiseSynth({
+  noise: { type: "pink" },
+  envelope: { attack: 0.001, decay: 0.1, sustain: 0, release: 0.1 },
+  volume: -4
+}).connect(comp);
+
+const hatCl = new Tone.MetalSynth({
+  frequency: 200, envelope: { attack: 0.001, decay: 0.06, release: 0.01 },
+  harmonicity: 5.1, modulationIndex: 32, resonance: 4000, octaves: 1.5, volume: -10
+}).connect(comp);
+
+const hatOp = new Tone.MetalSynth({
+  frequency: 200, envelope: { attack: 0.001, decay: 0.3, release: 0.05 },
+  harmonicity: 5.1, modulationIndex: 32, resonance: 4000, octaves: 1.5, volume: -12
+}).connect(comp);
+
+const crash = new Tone.MetalSynth({
+  frequency: 300, envelope: { attack: 0.001, decay: 1.0, release: 0.3 },
+  harmonicity: 5.1, modulationIndex: 40, resonance: 5000, octaves: 1.5, volume: -14
+}).connect(comp);
+
+const bell = new Tone.FMSynth({
+  harmonicity: 8, modulationIndex: 20,
+  envelope: { attack: 0.001, decay: 2.0, sustain: 0, release: 0.5 },
+  volume: -6
+}).connect(comp);
+
+const INST = { p: null, h: horn, c: cold, d: choir, g: gtr, K: kick, '8': sub, B: bass, b: bell };
+const PERC = { S: snare, H: hatCl, O: hatOp, C: clap, X: crash };
+
+function getPI() { return pianoReady ? piano : pianoFB; }
+
+function triggerPad(p) {
+  const now = Tone.now();
+  const dur = p.dur || '4n';
+
+  if (p.seq) {
+    const inst = p.t === 'p' ? getPI() : (INST[p.t] || PERC[p.t]);
+    if (PERC[p.t]) {
+      p.seq.forEach(function(s) { inst.triggerAttackRelease(p.sdur || '32n', now + s[0]); });
+    } else {
+      p.seq.forEach(function(s) { inst.triggerAttackRelease(s[0], p.sdur || '8n', now + s[1]); });
+    }
+    return;
+  }
+
+  if (PERC[p.t]) {
+    PERC[p.t].triggerAttackRelease(dur, now);
+    return;
+  }
+
+  var inst = p.t === 'p' ? getPI() : INST[p.t];
+  if (!inst) return;
+  if (p.notes) inst.triggerAttackRelease(p.notes, dur, now);
+  else inst.triggerAttackRelease(p.note || 'C3', dur, now);
+}
+
+var SONGS = [
+  { id:'runaway', name:'RUNAWAY', album:'My Beautiful Dark Twisted Fantasy',
+    year:2010, bpm:87, key:'Fm', color:'#c82000', pads:[
+    {n:'PIANO 1',s:'E♭',t:'p',note:'Eb4',dur:'2n'},
+    {n:'PIANO 2',s:'B♭',t:'p',note:'Bb3',dur:'2n'},
+    {n:'PIANO 3',s:'G',t:'p',note:'G3',dur:'2n'},
+    {n:'PIANO 4',s:'E♭',t:'p',note:'Eb3',dur:'2n'},
+    {n:'PHRASE A',s:'LOOP',t:'p',seq:[['Eb4',0],['Bb3',.5],['G3',.95],['Eb3',1.45]],sdur:'4n'},
+    {n:'PHRASE B',s:'LOOP',t:'p',seq:[['G3',0],['Bb3',.5],['Eb4',1.0]],sdur:'4n'},
+    {n:'CHORD',s:'PAD',t:'p',notes:['G3','Bb3','Eb4'],dur:'1n'},
+    {n:'PHRASE C',s:'LOOP',t:'p',seq:[['Eb4',0],['Bb3',.32],['G3',.6],['Eb3',.92],['C3',1.3]],sdur:'4n'},
+    {n:'KICK',s:'BOOM',t:'K',note:'C1',dur:'8n'},
+    {n:'SNARE',s:'SNAP',t:'S',dur:'16n'},
+    {n:'HAT CL',s:'TICK',t:'H',dur:'32n'},
+    {n:'HAT OP',s:'TSSH',t:'O',dur:'8n'},
+    {n:'CLAP',s:'CLAP',t:'C',dur:'16n'},
+    {n:'808',s:'SUB',t:'8',note:'F1',dur:'2n'},
+    {n:'BASS',s:'LOW',t:'B',note:'F2',dur:'4n'},
+    {n:'CRASH',s:'WASH',t:'X',dur:'2n'}
+  ]},
+  { id:'golddigger', name:'GOLD DIGGER', album:'Late Registration',
+    year:2005, bpm:112, key:'Gm', color:'#d4a020', pads:[
+    {n:'SOUL 1',s:'CHOP',t:'h',seq:[['G4',0],['A4',.25],['G4',.5],['F4',.78]],sdur:'8n'},
+    {n:'SOUL 2',s:'CHOP',t:'h',seq:[['F4',0],['E4',.3],['D4',.62]],sdur:'8n'},
+    {n:'SOUL 3',s:'CHOP',t:'h',seq:[['C4',0],['D4',.28],['E4',.58],['G4',.9]],sdur:'8n'},
+    {n:'SOUL 4',s:'CHOP',t:'h',seq:[['A3',0],['C4',.27],['D4',.55]],sdur:'8n'},
+    {n:'HORN 1',s:'STAB',t:'h',notes:['G4','Bb4','D5'],dur:'4n'},
+    {n:'HORN 2',s:'STAB',t:'h',notes:['F4','A4','C5'],dur:'4n'},
+    {n:'PHRASE',s:'LOOP',t:'h',seq:[['G4',0],['F4',.25],['E4',.5],['D4',.77],['C4',1.05]],sdur:'8n'},
+    {n:'HOOK',s:'RIFF',t:'h',seq:[['A4',0],['G4',.2],['F4',.4],['A4',.6]],sdur:'8n'},
+    {n:'KICK',s:'BOOM',t:'K',note:'C1',dur:'8n'},
+    {n:'SNARE',s:'CRACK',t:'S',dur:'16n'},
+    {n:'HAT CL',s:'TICK',t:'H',dur:'32n'},
+    {n:'HAT OP',s:'TSSH',t:'O',dur:'8n'},
+    {n:'CLAP',s:'CLAP',t:'C',dur:'16n'},
+    {n:'BASS',s:'LOW',t:'B',note:'G2',dur:'4n'},
+    {n:'SHAKER',s:'RATL',t:'H',dur:'16n'},
+    {n:'CRASH',s:'WASH',t:'X',dur:'2n'}
+  ]},
+  { id:'stronger', name:'STRONGER', album:'Graduation',
+    year:2007, bpm:104, key:'Am', color:'#3a8fff', pads:[
+    {n:'SYNTH 1',s:'HOOK',t:'h',seq:[['A3',0],['B3',.2],['C4',.4],['D4',.65]],sdur:'8n'},
+    {n:'SYNTH 2',s:'HOOK',t:'h',seq:[['E4',0],['D4',.2],['C4',.4],['A3',.65]],sdur:'8n'},
+    {n:'SYNTH 3',s:'RIFF',t:'h',seq:[['A4',0],['G4',.16],['F4',.32],['E4',.5],['D4',.68]],sdur:'8n'},
+    {n:'CHORD 1',s:'PAD',t:'h',notes:['A3','C4','E4'],dur:'2n'},
+    {n:'CHORD 2',s:'PAD',t:'h',notes:['G3','B3','D4'],dur:'2n'},
+    {n:'ARP',s:'ARP',t:'h',seq:[['A3',0],['C4',.12],['E4',.24],['G4',.36],['A4',.48]],sdur:'16n'},
+    {n:'PHRASE',s:'LOOP',t:'h',seq:[['A3',0],['C4',.17],['E4',.34],['C4',.51],['A3',.7]],sdur:'8n'},
+    {n:'LEAD',s:'MELO',t:'h',seq:[['A4',0],['G4',.2],['E4',.4],['A4',.62]],sdur:'8n'},
+    {n:'KICK',s:'4/4',t:'K',note:'C1',dur:'8n'},
+    {n:'SNARE',s:'SNAP',t:'S',dur:'16n'},
+    {n:'HAT CL',s:'TICK',t:'H',dur:'32n'},
+    {n:'HAT OP',s:'TSSH',t:'O',dur:'8n'},
+    {n:'CLAP',s:'CLAP',t:'C',dur:'16n'},
+    {n:'808',s:'SUB',t:'8',note:'A0',dur:'2n'},
+    {n:'SHAKER',s:'RATL',t:'H',dur:'16n'},
+    {n:'CRASH',s:'WASH',t:'X',dur:'2n'}
+  ]},
+  { id:'heartless', name:'HEARTLESS', album:'808s & Heartbreak',
+    year:2008, bpm:73, key:'Dm', color:'#22aaff', pads:[
+    {n:'SYNTH 1',s:'COLD',t:'c',seq:[['D4',0],['B3',.55],['A3',1.1],['G3',1.7]],sdur:'4n'},
+    {n:'SYNTH 2',s:'COLD',t:'c',seq:[['F4',0],['E4',.45],['D4',.9]],sdur:'4n'},
+    {n:'ARP 1',s:'ARP',t:'c',seq:[['D4',0],['A3',.18],['F3',.36],['A3',.54],['D4',.72]],sdur:'8n'},
+    {n:'ARP 2',s:'ARP',t:'c',seq:[['A4',0],['F4',.18],['D4',.36],['F4',.54],['A4',.72]],sdur:'8n'},
+    {n:'CHORD 1',s:'ICY',t:'c',notes:['D3','F3','A3'],dur:'1n'},
+    {n:'CHORD 2',s:'ICY',t:'c',notes:['E3','G3','Bb3'],dur:'1n'},
+    {n:'BELL',s:'TING',t:'b',note:'A4',dur:'2n'},
+    {n:'PHRASE',s:'LOOP',t:'c',seq:[['D4',0],['A3',.38],['F3',.76],['A3',1.28]],sdur:'4n'},
+    {n:'808 1',s:'BOOM',t:'8',note:'D1',dur:'1n'},
+    {n:'808 2',s:'BOOM',t:'8',note:'E1',dur:'1n'},
+    {n:'808 3',s:'BOOM',t:'8',note:'F1',dur:'1n'},
+    {n:'SNARE',s:'SNAP',t:'S',dur:'16n'},
+    {n:'HAT CL',s:'TICK',t:'H',dur:'32n'},
+    {n:'HAT OP',s:'TSSH',t:'O',dur:'8n'},
+    {n:'CLAP',s:'CLAP',t:'C',dur:'16n'},
+    {n:'CRASH',s:'WASH',t:'X',dur:'2n'}
+  ]},
+  { id:'power', name:'POWER', album:'MBDTF',
+    year:2010, bpm:88, key:'Cm', color:'#aa2288', pads:[
+    {n:'HORN 1',s:'EPIC',t:'h',notes:['C3','Eb3','G3'],dur:'2n'},
+    {n:'HORN 2',s:'EPIC',t:'h',notes:['Eb3','G3','Bb3'],dur:'2n'},
+    {n:'HORN 3',s:'STAB',t:'h',notes:['F3','Ab3','C4'],dur:'4n'},
+    {n:'HORN 4',s:'STAB',t:'h',notes:['G3','Bb3','D4'],dur:'4n'},
+    {n:'PHRASE 1',s:'LOOP',t:'h',seq:[['C3',0],['Eb3',.35],['F3',.7],['C3',1.1]],sdur:'4n'},
+    {n:'PHRASE 2',s:'LOOP',t:'h',seq:[['G3',0],['F3',.28],['Eb3',.56],['C3',.88]],sdur:'4n'},
+    {n:'CHOIR',s:'EPIC',t:'d',notes:['C3','Eb3','G3','Bb3'],dur:'1n'},
+    {n:'SAMPLE',s:'CHOP',t:'h',seq:[['C4',0],['Ab3',.22],['G3',.44],['F3',.7]],sdur:'8n'},
+    {n:'KICK',s:'BOOM',t:'K',note:'C1',dur:'8n'},
+    {n:'SNARE',s:'CRACK',t:'S',dur:'16n'},
+    {n:'HAT CL',s:'TICK',t:'H',dur:'32n'},
+    {n:'HAT OP',s:'TSSH',t:'O',dur:'8n'},
+    {n:'CLAP',s:'CLAP',t:'C',dur:'16n'},
+    {n:'808',s:'SUB',t:'8',note:'C1',dur:'2n'},
+    {n:'BASS',s:'LOW',t:'B',note:'C2',dur:'4n'},
+    {n:'CRASH',s:'WASH',t:'X',dur:'2n'}
+  ]},
+  { id:'ultralight', name:'ULTRALIGHT BEAM', album:'The Life of Pablo',
+    year:2016, bpm:63, key:'A♭', color:'#f0c040', pads:[
+    {n:'GOSPEL 1',s:'CHOIR',t:'d',notes:['Ab4','C5','Eb5'],dur:'1n'},
+    {n:'GOSPEL 2',s:'CHOIR',t:'d',notes:['F4','Ab4','C5'],dur:'1n'},
+    {n:'SWELL',s:'RISE',t:'d',notes:['Ab4','Bb4','Eb5'],dur:'1n'},
+    {n:'PHRASE 1',s:'LOOP',t:'p',seq:[['Ab4',0],['F4',.55],['Eb4',1.1],['F4',1.75]],sdur:'4n'},
+    {n:'PHRASE 2',s:'LOOP',t:'p',seq:[['C5',0],['Ab4',.55],['F4',1.1]],sdur:'4n'},
+    {n:'PIANO 1',s:'NOTE',t:'p',note:'Ab4',dur:'2n'},
+    {n:'PIANO 2',s:'NOTE',t:'p',note:'F4',dur:'2n'},
+    {n:'PIANO 3',s:'NOTE',t:'p',note:'Eb4',dur:'2n'},
+    {n:'KICK',s:'DEEP',t:'K',note:'C1',dur:'8n'},
+    {n:'SNARE',s:'CRACK',t:'S',dur:'16n'},
+    {n:'HAT CL',s:'TICK',t:'H',dur:'32n'},
+    {n:'HAT OP',s:'TSSH',t:'O',dur:'8n'},
+    {n:'CLAP',s:'CLAP',t:'C',dur:'16n'},
+    {n:'BASS',s:'LOW',t:'B',note:'Ab1',dur:'4n'},
+    {n:'BELL',s:'TING',t:'b',note:'Ab4',dur:'2n'},
+    {n:'CRASH',s:'WASH',t:'X',dur:'2n'}
+  ]},
+  { id:'bsk', name:'BLACK SKINHEAD', album:'Yeezus',
+    year:2013, bpm:137, key:'Cm', color:'#ff2200', pads:[
+    {n:'SYNTH 1',s:'RAW',t:'h',seq:[['C3',0],['Eb3',.18],['C3',.36],['F3',.56]],sdur:'8n'},
+    {n:'SYNTH 2',s:'RAW',t:'h',seq:[['F3',0],['C3',.15],['Eb3',.3],['C3',.48]],sdur:'8n'},
+    {n:'STAB 1',s:'STAB',t:'h',notes:['C3','G3','C4'],dur:'8n'},
+    {n:'STAB 2',s:'STAB',t:'h',notes:['Eb3','Ab3','D4'],dur:'8n'},
+    {n:'PHRASE 1',s:'LOOP',t:'h',seq:[['C3',0],['Eb3',.13],['F3',.26],['C3',.42]],sdur:'8n'},
+    {n:'PHRASE 2',s:'LOOP',t:'h',seq:[['G3',0],['F3',.11],['Eb3',.22],['C3',.36]],sdur:'8n'},
+    {n:'TRIBAL',s:'CHNT',t:'S',seq:[[0],[.1],[.2],[.32],[.44]],sdur:'32n'},
+    {n:'FX',s:'NOIS',t:'S',dur:'4n'},
+    {n:'KICK 1',s:'SLAM',t:'K',note:'D1',dur:'8n'},
+    {n:'KICK 2',s:'SLAM',t:'K',note:'C1',dur:'8n'},
+    {n:'SNARE',s:'BANG',t:'S',dur:'16n'},
+    {n:'HAT CL',s:'TICK',t:'H',dur:'32n'},
+    {n:'HAT OP',s:'TSSH',t:'O',dur:'8n'},
+    {n:'CLAP',s:'HARD',t:'C',dur:'16n'},
+    {n:'808',s:'SUB',t:'8',note:'C1',dur:'2n'},
+    {n:'CRASH',s:'WASH',t:'X',dur:'2n'}
+  ]},
+  { id:'hes', name:'HEARD EM SAY', album:'Late Registration',
+    year:2005, bpm:78, key:'Cm', color:'#88bb44', pads:[
+    {n:'PIANO 1',s:'WARM',t:'p',seq:[['C4',0],['D4',.65],['Eb4',1.3]],sdur:'4n'},
+    {n:'PIANO 2',s:'WARM',t:'p',seq:[['Ab3',0],['C4',.55],['Bb3',1.15]],sdur:'4n'},
+    {n:'PIANO 3',s:'NOTE',t:'p',note:'G3',dur:'2n'},
+    {n:'PIANO 4',s:'NOTE',t:'p',note:'Eb3',dur:'2n'},
+    {n:'PHRASE 1',s:'LOOP',t:'p',seq:[['C4',0],['D4',.45],['Eb4',.9],['D4',1.35]],sdur:'4n'},
+    {n:'PHRASE 2',s:'LOOP',t:'p',seq:[['Ab3',0],['Bb3',.38],['C4',.76],['Ab3',1.22]],sdur:'4n'},
+    {n:'STRINGS',s:'LUSH',t:'d',notes:['C4','Eb4','G4'],dur:'1n'},
+    {n:'MELODY',s:'SOUL',t:'p',seq:[['Eb4',0],['D4',.33],['C4',.66],['Ab3',.99]],sdur:'4n'},
+    {n:'KICK',s:'SOFT',t:'K',note:'C1',dur:'8n'},
+    {n:'SNARE',s:'BRUSH',t:'S',dur:'16n'},
+    {n:'HAT CL',s:'TICK',t:'H',dur:'32n'},
+    {n:'HAT OP',s:'TSSH',t:'O',dur:'8n'},
+    {n:'CLAP',s:'SOFT',t:'C',dur:'16n'},
+    {n:'BASS',s:'LOW',t:'B',note:'C2',dur:'4n'},
+    {n:'SHAKER',s:'RATL',t:'H',dur:'16n'},
+    {n:'CRASH',s:'WASH',t:'X',dur:'2n'}
+  ]},
+  { id:'aotl', name:'ALL OF THE LIGHTS', album:'MBDTF',
+    year:2010, bpm:126, key:'E♭m', color:'#ff8800', pads:[
+    {n:'HORNS 1',s:'BIG',t:'h',notes:['Eb4','Gb4','Bb4'],dur:'2n'},
+    {n:'HORNS 2',s:'BIG',t:'h',notes:['Db4','F4','Ab4'],dur:'2n'},
+    {n:'HORNS 3',s:'STAB',t:'h',seq:[['Eb4',0],['F4',.3],['Ab4',.62]],sdur:'4n'},
+    {n:'HORNS 4',s:'STAB',t:'h',seq:[['Bb4',0],['Ab4',.3],['F4',.62]],sdur:'4n'},
+    {n:'PHRASE 1',s:'LOOP',t:'h',seq:[['Eb4',0],['F4',.27],['Gb4',.55],['Eb4',.84]],sdur:'8n'},
+    {n:'PHRASE 2',s:'LOOP',t:'h',seq:[['Bb4',0],['Ab4',.27],['F4',.55],['Eb4',.88]],sdur:'8n'},
+    {n:'ORCH',s:'EPIC',t:'d',notes:['Eb4','Gb4','Bb4','Eb5'],dur:'1n'},
+    {n:'FULL HIT',s:'HIT',t:'h',notes:['Eb4','Gb4','Bb4'],dur:'1n'},
+    {n:'KICK',s:'BOOM',t:'K',note:'C1',dur:'8n'},
+    {n:'SNARE',s:'CRACK',t:'S',dur:'16n'},
+    {n:'HAT CL',s:'TICK',t:'H',dur:'32n'},
+    {n:'HAT OP',s:'TSSH',t:'O',dur:'8n'},
+    {n:'CLAP',s:'CLAP',t:'C',dur:'16n'},
+    {n:'808',s:'SUB',t:'8',note:'Eb1',dur:'2n'},
+    {n:'BASS',s:'LOW',t:'B',note:'Eb2',dur:'4n'},
+    {n:'CRASH',s:'WASH',t:'X',dur:'2n'}
+  ]},
+  { id:'jail', name:'JAIL', album:'Donda',
+    year:2021, bpm:93, key:'Em', color:'#dddddd', pads:[
+    {n:'GUITAR 1',s:'RIFF',t:'g',seq:[['E3',0],['G3',.55],['A3',1.1]],sdur:'4n'},
+    {n:'GUITAR 2',s:'RIFF',t:'g',seq:[['D3',0],['E3',.45],['G3',.9]],sdur:'4n'},
+    {n:'CHORD 1',s:'CHRD',t:'g',notes:['E3','G3','B3'],dur:'2n'},
+    {n:'CHORD 2',s:'CHRD',t:'g',notes:['D3','F#3','A3'],dur:'2n'},
+    {n:'PHRASE 1',s:'LOOP',t:'g',seq:[['E3',0],['G3',.38],['A3',.76],['G3',1.14]],sdur:'4n'},
+    {n:'PHRASE 2',s:'LOOP',t:'g',seq:[['A3',0],['B3',.38],['D4',.76],['B3',1.14]],sdur:'4n'},
+    {n:'SYNTH',s:'DARK',t:'d',notes:['E3','A3','D4'],dur:'1n'},
+    {n:'MELODY',s:'DARK',t:'g',seq:[['A3',0],['G3',.44],['E3',.88],['D3',1.32]],sdur:'4n'},
+    {n:'KICK',s:'DEEP',t:'K',note:'C1',dur:'8n'},
+    {n:'SNARE',s:'SNAP',t:'S',dur:'16n'},
+    {n:'HAT CL',s:'TICK',t:'H',dur:'32n'},
+    {n:'HAT OP',s:'TSSH',t:'O',dur:'8n'},
+    {n:'CLAP',s:'CLAP',t:'C',dur:'16n'},
+    {n:'808',s:'SUB',t:'8',note:'E1',dur:'2n'},
+    {n:'BASS',s:'LOW',t:'B',note:'E2',dur:'4n'},
+    {n:'CRASH',s:'WASH',t:'X',dur:'2n'}
+  ]}
+];
+
+var song = SONGS[0];
+var started = false;
+var lcdSegs = [], lcdId = null, lcdF = 0;
+
+function buildLCDBar() {
+  var bar = document.getElementById('lcdBar'); bar.innerHTML = ''; lcdSegs = [];
+  for (var i = 0; i < 22; i++) {
+    var s = document.createElement('div'); s.className = 'lcd-seg';
+    bar.appendChild(s); lcdSegs.push(s);
+  }
+}
+
+function buildTabs() {
+  var el = document.getElementById('tabs'); el.innerHTML = '';
+  SONGS.forEach(function(s) {
+    var btn = document.createElement('div');
+    btn.className = 'tab' + (s.id === song.id ? ' on' : '');
+    btn.textContent = s.name.length > 10 ? s.name.split(' ').slice(0, 2).join(' ') : s.name;
+    if (s.id === song.id) btn.style.boxShadow = 'inset 0 1px 0 rgba(255,255,255,.55),0 -2px 0 ' + s.color;
+    btn.addEventListener('click', function() { switchSong(s); });
+    el.appendChild(btn);
+  });
+}
+
+function buildPads() {
+  var grid = document.getElementById('grid'); grid.innerHTML = '';
+  document.documentElement.style.setProperty('--era', song.color);
+  song.pads.forEach(function(pad, i) {
+    var el = document.createElement('div'); el.className = 'pad';
+    var glow = document.createElement('div'); glow.className = 'pad-glow';
+    glow.style.background = 'radial-gradient(ellipse at center,' + song.color + '66 0%,transparent 70%)';
+    el.appendChild(glow);
+    el.innerHTML += '<div class="pad-num">' + String(i + 1).padStart(2, '0') + '</div><div class="pad-name">' + pad.n + '</div><div class="pad-sub">' + pad.s + '</div>';
+    el.addEventListener('pointerdown', function(e) {
+      e.preventDefault();
+      if (!started) return;
+      hit(el, pad);
+    });
+    grid.appendChild(el);
+  });
+}
+
+function buildKnobs() {
+  var row = document.getElementById('knobs'); row.innerHTML = '';
+  [['VOL', .85, 'v'], ['REV', .15, 'r'], ['PTCH', .5, 'p']].forEach(function(cfg) {
+    var lbl = cfg[0], init = cfg[1], k = cfg[2];
+    var wrap = document.createElement('div'); wrap.className = 'knob-unit';
+    var knob = document.createElement('div'); knob.className = 'knob';
+    var dot = document.createElement('div'); dot.className = 'knob-dot';
+    setDot(dot, init); knob.dataset.v = init;
+    knob.appendChild(dot);
+    var label = document.createElement('div'); label.className = 'knob-lbl'; label.textContent = lbl;
+    wrap.appendChild(knob); wrap.appendChild(label); row.appendChild(wrap);
+    var sy, sv;
+    knob.addEventListener('pointerdown', function(e) {
+      sy = e.clientY; sv = +knob.dataset.v;
+      knob.setPointerCapture(e.pointerId); e.preventDefault();
+    });
+    knob.addEventListener('pointermove', function(e) {
+      if (!e.buttons) return;
+      var v = Math.max(0, Math.min(1, sv + (sy - e.clientY) / 120));
+      knob.dataset.v = v; setDot(dot, v);
+      if (k === 'v') {
+        Tone.Destination.volume.value = v < 0.01 ? -Infinity : Tone.gainToDb(v);
+        showVol(v);
+      }
+    });
+  });
+}
+
+function setDot(dot, v) { dot.style.transform = 'translateX(-50%) rotate(' + (-135 + v * 270) + 'deg)'; }
+
+function showVol(v) {
+  var bar = document.getElementById('volBar');
+  bar.textContent = 'VOL ' + Math.round(v * 100) + '%';
+  bar.classList.add('show');
+  clearTimeout(bar._t);
+  bar._t = setTimeout(function() { bar.classList.remove('show'); }, 1200);
+}
+
+function hit(el, pad) {
+  triggerPad(pad);
+  el.classList.add('hit');
+  setTimeout(function() { el.classList.remove('hit'); }, 110);
+  var r = document.createElement('div'); r.className = 'rip';
+  r.style.background = song.color + '55';
+  el.appendChild(r);
+  setTimeout(function() { r.remove(); }, 310);
+  animLCD();
+}
+
+function animLCD() {
+  lcdF = 0; if (lcdId) cancelAnimationFrame(lcdId);
+  var go = function() {
+    lcdF++;
+    lcdSegs.forEach(function(s) {
+      var h = lcdF < 10 ? Math.random() * 9 + 2 : Math.max(2, (12 - lcdF) * .6 + Math.random() * 1.5);
+      s.style.height = h + 'px';
+      s.style.background = h > 7 ? '#88ff44' : '#2a4a18';
+    });
+    if (lcdF < 18) lcdId = requestAnimationFrame(go);
+    else { lcdSegs.forEach(function(s) { s.style.height = '2px'; s.style.background = 'var(--screendim)'; }); lcdId = null; }
+  };
+  lcdId = requestAnimationFrame(go);
+}
+
+function updateDisplay() {
+  var nm = song.name.length > 14 ? song.name.slice(0, 13) + '…' : song.name;
+  document.getElementById('lcdName').textContent = nm;
+  document.getElementById('lcdInfo').textContent = song.bpm + ' BPM\n' + song.key + ' · ' + song.year;
+  document.getElementById('disk').textContent = '▶ ' + song.album.toUpperCase();
+}
+
+function switchSong(s) { song = s; updateDisplay(); buildTabs(); buildPads(); }
+
+document.getElementById('btnPlay').addEventListener('click', function() { if (started) this.classList.toggle('lit'); });
+document.getElementById('btnStop').addEventListener('click', function() {
+  document.getElementById('btnPlay').classList.remove('lit');
+  document.getElementById('btnRec').classList.remove('lit');
+});
+document.getElementById('btnRec').addEventListener('click', function() { if (started) this.classList.toggle('lit'); });
+
+var KEYS = 'zxcvasdfqwer1234';
+document.addEventListener('keydown', function(e) {
+  if (!started) return;
+  var i = KEYS.indexOf(e.key.toLowerCase());
+  if (i >= 0) { var pads = document.querySelectorAll('.pad'); if (pads[i]) hit(pads[i], song.pads[i]); }
+});
+
+document.addEventListener('touchmove', function(e) { e.preventDefault(); }, { passive: false });
+
+// Loading flow
+var loader = document.getElementById('loader');
+var lsub = document.getElementById('lsub');
+var lfill = document.getElementById('lfill');
+var tapBtn = document.getElementById('tapBtn');
+
+var loadProg = 0;
+var loadIv = setInterval(function() {
+  loadProg += Math.random() * 12 + 5;
+  if (loadProg > 90) loadProg = 90;
+  lfill.style.width = loadProg + '%';
+  lsub.textContent = 'LOADING SAMPLES… ' + Math.floor(loadProg) + '%';
+}, 150);
+
+function showReady() {
+  if (tapBtn.style.display === 'block') return;
+  clearInterval(loadIv);
+  lfill.style.width = '100%';
+  lsub.textContent = pianoReady ? 'PIANO SAMPLES LOADED — TAP TO PLAY' : 'READY — TAP TO PLAY';
+  tapBtn.style.display = 'block';
+}
+
+Tone.loaded().then(showReady);
+setTimeout(showReady, 8000);
+
+async function startApp() {
+  if (started) return;
+  started = true;
+  await Tone.start();
+  Tone.Destination.volume.value = Tone.gainToDb(0.85);
+  loader.classList.add('gone');
+  setTimeout(function() { loader.style.display = 'none'; }, 500);
+  kick.triggerAttackRelease('C1', '32n', Tone.now(), 0.01);
+}
+
+tapBtn.addEventListener('click', startApp);
+tapBtn.addEventListener('touchstart', function(e) { e.preventDefault(); startApp(); }, { passive: false });
+
+buildLCDBar(); buildTabs(); buildPads(); buildKnobs(); updateDisplay();
+
+setInterval(function() {
+  if (!lcdId) lcdSegs.forEach(function(s) { if (Math.random() < .07) s.style.height = '3px'; });
+}, 1800);
+</script>
+</body>
+</html>
