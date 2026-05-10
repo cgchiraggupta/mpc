@@ -114,25 +114,6 @@ html,body{
 .tbtn.rec.lit{background:linear-gradient(180deg,#ff2200,#990000);color:#fff}
 .strip{display:flex;justify-content:space-between;margin-top:7px;padding-top:5px;border-top:1px solid rgba(0,0,0,.18)}
 .serial{font-size:6px;color:rgba(0,0,0,.2);letter-spacing:1px}
-.loader{
-  position:fixed;inset:0;background:rgba(0,0,0,.92);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  z-index:999;gap:14px;transition:opacity .4s;
-}
-.loader-title{font-family:'Bebas Neue',sans-serif;font-size:36px;color:#e8380a;letter-spacing:4px}
-.loader-sub{font-size:11px;color:#88ff44;letter-spacing:1px;text-align:center}
-.loader-bar{width:220px;height:4px;background:#222;border-radius:2px;overflow:hidden}
-.loader-fill{height:100%;background:#88ff44;width:0%;transition:width .15s;border-radius:2px}
-.tap-btn{
-  margin-top:8px;padding:10px 28px;
-  background:linear-gradient(180deg,#e8380a,#981e04);
-  border-radius:4px;font-family:'Bebas Neue',sans-serif;
-  font-size:20px;color:#fff;letter-spacing:3px;cursor:pointer;
-  box-shadow:0 4px 16px rgba(232,56,10,.4);
-  display:none;animation:pulse .9s ease-in-out infinite;
-}
-@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
-.loader.gone{opacity:0;pointer-events:none}
 @keyframes rip{to{transform:scale(3.5);opacity:0}}
 .rip{position:absolute;border-radius:50%;width:28px;height:28px;margin:-14px;top:50%;left:50%;pointer-events:none;animation:rip .3s ease-out forwards}
 .vol-bar{
@@ -145,13 +126,6 @@ html,body{
 </style>
 </head>
 <body>
-
-<div class="loader" id="loader">
-  <div class="loader-title">YE MPC</div>
-  <div class="loader-sub" id="lsub">INITIALIZING…</div>
-  <div class="loader-bar"><div class="loader-fill" id="lfill"></div></div>
-  <div class="tap-btn" id="tapBtn">TAP TO PLAY</div>
-</div>
 
 <div class="vol-bar" id="volBar">VOL 80%</div>
 
@@ -201,146 +175,257 @@ html,body{
 <script src="https://cdn.jsdelivr.net/npm/tone@14.7.77/build/Tone.js"></script>
 <script>
 if (typeof Tone === 'undefined') {
-  document.getElementById('lsub').textContent = 'ERROR: AUDIO ENGINE FAILED. RELOAD PAGE.';
+  document.getElementById('lcdName').textContent = 'ERR: RELOAD';
   throw new Error('Tone.js failed to load');
 }
 
-const comp = new Tone.Compressor(-8, 4).toDestination();
+// ─── Audio Engine ───────────────────────────────────────────────
+var audioReady = false;
+var audioStartPromise = null;
 
-let pianoReady = false;
-const piano = new Tone.Sampler({
+async function ensureAudio() {
+  if (audioReady) return;
+  if (!audioStartPromise) {
+    audioStartPromise = Tone.start().then(function() {
+      audioReady = true;
+      Tone.Destination.volume.value = Tone.gainToDb(0.85);
+    }).catch(function(err) {
+      audioStartPromise = null;
+      throw err;
+    });
+  }
+  return audioStartPromise;
+}
+
+var comp = new Tone.Compressor(-10, 4).toDestination();
+comp.attack.value = 0.003;
+comp.release.value = 0.15;
+
+var reverb = new Tone.Reverb({ decay: 1.6, preDelay: 0.01 }).connect(comp);
+reverb.wet.value = 0.22;
+
+var delay = new Tone.FeedbackDelay({ delayTime: '16n', feedback: 0.12, wet: 0.08 }).connect(comp);
+
+var wetBus = new Tone.Gain(1);
+wetBus.connect(reverb);
+wetBus.connect(delay);
+var dryBus = new Tone.Gain(1).connect(comp);
+
+// ─── Piano (Salamander samples) ─────────────────────────────────
+var pianoReady = false;
+var piano = new Tone.Sampler({
   urls: {
     "C3": "C3.mp3", "D#3": "Ds3.mp3", "F#3": "Fs3.mp3", "A3": "A3.mp3",
     "C4": "C4.mp3", "D#4": "Ds4.mp3", "F#4": "Fs4.mp3", "A4": "A4.mp3",
     "C5": "C5.mp3"
   },
   baseUrl: "https://tonejs.github.io/audio/salamander/",
-  release: 1,
-  onload: () => { pianoReady = true; }
-}).connect(comp);
+  release: 1.2,
+  onload: function() { pianoReady = true; }
+}).connect(wetBus);
 
-const pianoFB = new Tone.PolySynth(Tone.Synth, {
+var pianoFB = new Tone.PolySynth(Tone.Synth, {
   maxPolyphony: 16,
   oscillator: { type: "triangle" },
   envelope: { attack: 0.02, decay: 0.8, sustain: 0.3, release: 1.5 },
   volume: -4
-}).connect(comp);
+}).connect(wetBus);
 
-const horn = new Tone.PolySynth(Tone.Synth, {
+// ─── Horn (rich brass) ──────────────────────────────────────────
+var hornFilter = new Tone.Filter({ frequency: 3200, type: 'lowpass', rolloff: -12 }).connect(wetBus);
+var horn = new Tone.PolySynth(Tone.Synth, {
   maxPolyphony: 12,
-  oscillator: { type: "sawtooth" },
-  envelope: { attack: 0.015, decay: 0.3, sustain: 0.35, release: 0.5 },
-  volume: -6
-}).connect(comp);
+  oscillator: { type: "fatsawtooth", spread: 25, count: 3 },
+  envelope: { attack: 0.03, decay: 0.4, sustain: 0.4, release: 0.6 },
+  volume: -8
+}).connect(hornFilter);
 
-const cold = new Tone.PolySynth(Tone.FMSynth, {
+// ─── Cold Synth (icy FM) ────────────────────────────────────────
+var cold = new Tone.PolySynth(Tone.FMSynth, {
   maxPolyphony: 8,
-  harmonicity: 3,
-  modulationIndex: 10,
+  harmonicity: 3.5,
+  modulationIndex: 12,
   oscillator: { type: "triangle" },
-  envelope: { attack: 0.01, decay: 0.5, sustain: 0.2, release: 1.0 },
+  envelope: { attack: 0.005, decay: 0.6, sustain: 0.15, release: 1.2 },
   modulation: { type: "square" },
-  modulationEnvelope: { attack: 0.3, decay: 0, sustain: 1, release: 0.5 },
-  volume: -8
-}).connect(comp);
+  modulationEnvelope: { attack: 0.5, decay: 0.1, sustain: 0.8, release: 0.8 },
+  volume: -10
+}).connect(wetBus);
 
-const choir = new Tone.PolySynth(Tone.Synth, {
+// ─── Choir (warm pads) ──────────────────────────────────────────
+var choirVibrato = new Tone.Vibrato({ frequency: 4.5, depth: 0.15 }).connect(wetBus);
+var choir = new Tone.PolySynth(Tone.AMSynth, {
   maxPolyphony: 8,
+  harmonicity: 2,
   oscillator: { type: "sine" },
-  envelope: { attack: 0.4, decay: 0.5, sustain: 0.6, release: 2.0 },
-  volume: -6
-}).connect(comp);
-
-const gtr = new Tone.PolySynth(Tone.Synth, {
-  maxPolyphony: 8,
-  oscillator: { type: "fatsawtooth", spread: 20, count: 3 },
-  envelope: { attack: 0.005, decay: 0.6, sustain: 0.12, release: 0.4 },
+  envelope: { attack: 0.5, decay: 0.6, sustain: 0.65, release: 2.5 },
+  modulation: { type: "sine" },
+  modulationEnvelope: { attack: 0.8, decay: 0.3, sustain: 0.7, release: 1.5 },
   volume: -8
-}).connect(comp);
+}).connect(choirVibrato);
 
-const kick = new Tone.MembraneSynth({
-  pitchDecay: 0.05, octaves: 8,
+// ─── Guitar (overdriven) ────────────────────────────────────────
+var gtrDist = new Tone.Distortion({ distortion: 0.3, wet: 0.4 }).connect(wetBus);
+var gtr = new Tone.PolySynth(Tone.Synth, {
+  maxPolyphony: 8,
+  oscillator: { type: "fatsawtooth", spread: 30, count: 3 },
+  envelope: { attack: 0.003, decay: 0.5, sustain: 0.15, release: 0.5 },
+  volume: -10
+}).connect(gtrDist);
+
+// ─── Kick (punchy with click transient) ─────────────────────────
+var kick = new Tone.MembraneSynth({
+  pitchDecay: 0.04, octaves: 7,
   oscillator: { type: "sine" },
-  envelope: { attack: 0.001, decay: 0.4, sustain: 0.01, release: 1.4 },
+  envelope: { attack: 0.001, decay: 0.35, sustain: 0.01, release: 0.8 },
   volume: 2
-}).connect(comp);
+}).connect(dryBus);
 
-const sub = new Tone.MembraneSynth({
-  pitchDecay: 0.08, octaves: 4,
-  oscillator: { type: "sine" },
-  envelope: { attack: 0.001, decay: 1.2, sustain: 0.15, release: 1.8 },
-  volume: 4
-}).connect(comp);
-
-const bass = new Tone.Synth({
-  oscillator: { type: "sine" },
-  envelope: { attack: 0.01, decay: 0.3, sustain: 0.4, release: 0.6 },
-  volume: 0
-}).connect(comp);
-
-const snare = new Tone.NoiseSynth({
+var kickClick = new Tone.NoiseSynth({
   noise: { type: "white" },
-  envelope: { attack: 0.001, decay: 0.18, sustain: 0, release: 0.08 },
+  envelope: { attack: 0.0005, decay: 0.015, sustain: 0, release: 0.005 },
+  volume: -8
+}).connect(dryBus);
+
+// ─── 808 Sub ────────────────────────────────────────────────────
+var sub808 = new Tone.MembraneSynth({
+  pitchDecay: 0.06, octaves: 3.5,
+  oscillator: { type: "sine" },
+  envelope: { attack: 0.001, decay: 1.5, sustain: 0.2, release: 2.0 },
+  volume: 4
+}).connect(dryBus);
+
+// ─── Bass ───────────────────────────────────────────────────────
+var bass = new Tone.MonoSynth({
+  oscillator: { type: "fatsawtooth", count: 2, spread: 10 },
+  filter: { Q: 2, type: "lowpass", rolloff: -24, frequency: 600 },
+  envelope: { attack: 0.01, decay: 0.3, sustain: 0.4, release: 0.5 },
+  filterEnvelope: { attack: 0.01, decay: 0.15, sustain: 0.3, release: 0.3, baseFrequency: 200, octaves: 2.5 },
   volume: -2
-}).connect(comp);
+}).connect(dryBus);
 
-const clap = new Tone.NoiseSynth({
-  noise: { type: "pink" },
-  envelope: { attack: 0.001, decay: 0.1, sustain: 0, release: 0.1 },
+// ─── Snare (layered: noise body + tonal snap) ───────────────────
+var snareNoise = new Tone.NoiseSynth({
+  noise: { type: "white" },
+  envelope: { attack: 0.001, decay: 0.15, sustain: 0, release: 0.06 },
   volume: -4
-}).connect(comp);
+}).connect(dryBus);
 
-const hatCl = new Tone.MetalSynth({
-  frequency: 200, envelope: { attack: 0.001, decay: 0.06, release: 0.01 },
-  harmonicity: 5.1, modulationIndex: 32, resonance: 4000, octaves: 1.5, volume: -10
-}).connect(comp);
-
-const hatOp = new Tone.MetalSynth({
-  frequency: 200, envelope: { attack: 0.001, decay: 0.3, release: 0.05 },
-  harmonicity: 5.1, modulationIndex: 32, resonance: 4000, octaves: 1.5, volume: -12
-}).connect(comp);
-
-const crash = new Tone.MetalSynth({
-  frequency: 300, envelope: { attack: 0.001, decay: 1.0, release: 0.3 },
-  harmonicity: 5.1, modulationIndex: 40, resonance: 5000, octaves: 1.5, volume: -14
-}).connect(comp);
-
-const bell = new Tone.FMSynth({
-  harmonicity: 8, modulationIndex: 20,
-  envelope: { attack: 0.001, decay: 2.0, sustain: 0, release: 0.5 },
+var snareBody = new Tone.MembraneSynth({
+  pitchDecay: 0.008, octaves: 4,
+  oscillator: { type: "sine" },
+  envelope: { attack: 0.001, decay: 0.12, sustain: 0, release: 0.06 },
   volume: -6
-}).connect(comp);
+}).connect(dryBus);
 
-const INST = { p: null, h: horn, c: cold, d: choir, g: gtr, K: kick, '8': sub, B: bass, b: bell };
-const PERC = { S: snare, H: hatCl, O: hatOp, C: clap, X: crash };
+// ─── Clap (multi-burst) ─────────────────────────────────────────
+var clapNoise = new Tone.NoiseSynth({
+  noise: { type: "pink" },
+  envelope: { attack: 0.001, decay: 0.12, sustain: 0, release: 0.08 },
+  volume: -6
+}).connect(dryBus);
 
+var clapTail = new Tone.Reverb({ decay: 0.4, wet: 0.6 }).connect(dryBus);
+var clapBody = new Tone.NoiseSynth({
+  noise: { type: "white" },
+  envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.04 },
+  volume: -10
+}).connect(clapTail);
+
+// ─── Hi-Hats ────────────────────────────────────────────────────
+var hatFilter = new Tone.Filter({ frequency: 8000, type: 'highpass' }).connect(dryBus);
+
+var hatCl = new Tone.MetalSynth({
+  frequency: 300, envelope: { attack: 0.001, decay: 0.05, release: 0.008 },
+  harmonicity: 5.1, modulationIndex: 28, resonance: 5000, octaves: 1.2, volume: -12
+}).connect(hatFilter);
+
+var hatOp = new Tone.MetalSynth({
+  frequency: 300, envelope: { attack: 0.001, decay: 0.25, release: 0.04 },
+  harmonicity: 5.1, modulationIndex: 28, resonance: 5000, octaves: 1.2, volume: -14
+}).connect(hatFilter);
+
+// ─── Crash ──────────────────────────────────────────────────────
+var crashFilter = new Tone.Filter({ frequency: 6000, type: 'highpass' }).connect(wetBus);
+var crash = new Tone.MetalSynth({
+  frequency: 350, envelope: { attack: 0.001, decay: 1.2, release: 0.4 },
+  harmonicity: 5.1, modulationIndex: 44, resonance: 6000, octaves: 1.8, volume: -16
+}).connect(crashFilter);
+
+// ─── Bell (FM shimmer) ──────────────────────────────────────────
+var bell = new Tone.FMSynth({
+  harmonicity: 8, modulationIndex: 16,
+  oscillator: { type: "sine" },
+  envelope: { attack: 0.001, decay: 2.5, sustain: 0, release: 0.8 },
+  modulationEnvelope: { attack: 0.001, decay: 1.5, sustain: 0.1, release: 0.5 },
+  volume: -8
+}).connect(wetBus);
+
+// ─── Instrument Routing ─────────────────────────────────────────
 function getPI() { return pianoReady ? piano : pianoFB; }
 
-function triggerPad(p) {
-  const now = Tone.now();
-  const dur = p.dur || '4n';
+function triggerKick(note, dur, now) {
+  kick.triggerAttackRelease(note || 'C1', dur, now);
+  kickClick.triggerAttackRelease('32n', now);
+}
 
-  if (p.seq) {
-    const inst = p.t === 'p' ? getPI() : (INST[p.t] || PERC[p.t]);
-    if (PERC[p.t]) {
-      p.seq.forEach(function(s) { inst.triggerAttackRelease(p.sdur || '32n', now + s[0]); });
-    } else {
-      p.seq.forEach(function(s) { inst.triggerAttackRelease(s[0], p.sdur || '8n', now + s[1]); });
-    }
-    return;
+function triggerSnare(dur, now) {
+  snareNoise.triggerAttackRelease(dur, now);
+  snareBody.triggerAttackRelease('G3', dur, now);
+}
+
+function triggerClap(dur, now) {
+  clapNoise.triggerAttackRelease(dur, now);
+  clapBody.triggerAttackRelease('32n', now + 0.012);
+  clapBody.triggerAttackRelease('32n', now + 0.028);
+}
+
+var INST = { p: null, h: horn, c: cold, d: choir, g: gtr, b: bell };
+var DRUMS = { K: 'kick', '8': 'sub', B: 'bass', S: 'snare', H: 'hatCl', O: 'hatOp', C: 'clap', X: 'crash' };
+
+function triggerDrum(type, p, now) {
+  var dur = p.dur || '4n';
+  switch (type) {
+    case 'K': triggerKick(p.note, dur, now); break;
+    case '8': sub808.triggerAttackRelease(p.note || 'C1', dur, now); break;
+    case 'B': bass.triggerAttackRelease(p.note || 'C2', dur, now); break;
+    case 'S': triggerSnare(dur, now); break;
+    case 'H': hatCl.triggerAttackRelease(dur, now); break;
+    case 'O': hatOp.triggerAttackRelease(dur, now); break;
+    case 'C': triggerClap(dur, now); break;
+    case 'X': crash.triggerAttackRelease(dur, now); break;
   }
+}
 
-  if (PERC[p.t]) {
-    PERC[p.t].triggerAttackRelease(dur, now);
+function triggerPad(p) {
+  var now = Tone.now();
+  var dur = p.dur || '4n';
+
+  if (DRUMS[p.t]) {
+    if (p.seq) {
+      p.seq.forEach(function(s) {
+        var offset = Array.isArray(s) && s.length > 1 ? s[1] : s[0];
+        triggerDrum(p.t, p, now + offset);
+      });
+    } else {
+      triggerDrum(p.t, p, now);
+    }
     return;
   }
 
   var inst = p.t === 'p' ? getPI() : INST[p.t];
   if (!inst) return;
+
+  if (p.seq) {
+    p.seq.forEach(function(s) { inst.triggerAttackRelease(s[0], p.sdur || '8n', now + s[1]); });
+    return;
+  }
+
   if (p.notes) inst.triggerAttackRelease(p.notes, dur, now);
   else inst.triggerAttackRelease(p.note || 'C3', dur, now);
 }
 
+// ─── Song Data ──────────────────────────────────────────────────
 var SONGS = [
   { id:'runaway', name:'RUNAWAY', album:'My Beautiful Dark Twisted Fantasy',
     year:2010, bpm:87, key:'Fm', color:'#c82000', pads:[
@@ -464,7 +549,7 @@ var SONGS = [
     {n:'STAB 2',s:'STAB',t:'h',notes:['Eb3','Ab3','D4'],dur:'8n'},
     {n:'PHRASE 1',s:'LOOP',t:'h',seq:[['C3',0],['Eb3',.13],['F3',.26],['C3',.42]],sdur:'8n'},
     {n:'PHRASE 2',s:'LOOP',t:'h',seq:[['G3',0],['F3',.11],['Eb3',.22],['C3',.36]],sdur:'8n'},
-    {n:'TRIBAL',s:'CHNT',t:'S',seq:[[0],[.1],[.2],[.32],[.44]],sdur:'32n'},
+    {n:'TRIBAL',s:'CHNT',t:'S',seq:[[0,.0],[0,.1],[0,.2],[0,.32],[0,.44]],sdur:'32n'},
     {n:'FX',s:'NOIS',t:'S',dur:'4n'},
     {n:'KICK 1',s:'SLAM',t:'K',note:'D1',dur:'8n'},
     {n:'KICK 2',s:'SLAM',t:'K',note:'C1',dur:'8n'},
@@ -534,8 +619,8 @@ var SONGS = [
   ]}
 ];
 
+// ─── UI ─────────────────────────────────────────────────────────
 var song = SONGS[0];
-var started = false;
 var lcdSegs = [], lcdId = null, lcdF = 0;
 
 function buildLCDBar() {
@@ -553,7 +638,7 @@ function buildTabs() {
     btn.className = 'tab' + (s.id === song.id ? ' on' : '');
     btn.textContent = s.name.length > 10 ? s.name.split(' ').slice(0, 2).join(' ') : s.name;
     if (s.id === song.id) btn.style.boxShadow = 'inset 0 1px 0 rgba(255,255,255,.55),0 -2px 0 ' + s.color;
-    btn.addEventListener('click', function() { switchSong(s); });
+    btn.addEventListener('click', function() { ensureAudio(); switchSong(s); });
     el.appendChild(btn);
   });
 }
@@ -569,8 +654,7 @@ function buildPads() {
     el.innerHTML += '<div class="pad-num">' + String(i + 1).padStart(2, '0') + '</div><div class="pad-name">' + pad.n + '</div><div class="pad-sub">' + pad.s + '</div>';
     el.addEventListener('pointerdown', function(e) {
       e.preventDefault();
-      if (!started) return;
-      hit(el, pad);
+      ensureAudio().then(function() { hit(el, pad); });
     });
     grid.appendChild(el);
   });
@@ -589,6 +673,7 @@ function buildKnobs() {
     wrap.appendChild(knob); wrap.appendChild(label); row.appendChild(wrap);
     var sy, sv;
     knob.addEventListener('pointerdown', function(e) {
+      ensureAudio();
       sy = e.clientY; sv = +knob.dataset.v;
       knob.setPointerCapture(e.pointerId); e.preventDefault();
     });
@@ -600,6 +685,7 @@ function buildKnobs() {
         Tone.Destination.volume.value = v < 0.01 ? -Infinity : Tone.gainToDb(v);
         showVol(v);
       }
+      if (k === 'r') { reverb.wet.value = v * 0.6; }
     });
   });
 }
@@ -649,59 +735,25 @@ function updateDisplay() {
 
 function switchSong(s) { song = s; updateDisplay(); buildTabs(); buildPads(); }
 
-document.getElementById('btnPlay').addEventListener('click', function() { if (started) this.classList.toggle('lit'); });
+document.getElementById('btnPlay').addEventListener('click', function() { ensureAudio(); this.classList.toggle('lit'); });
 document.getElementById('btnStop').addEventListener('click', function() {
   document.getElementById('btnPlay').classList.remove('lit');
   document.getElementById('btnRec').classList.remove('lit');
 });
-document.getElementById('btnRec').addEventListener('click', function() { if (started) this.classList.toggle('lit'); });
+document.getElementById('btnRec').addEventListener('click', function() { ensureAudio(); this.classList.toggle('lit'); });
 
 var KEYS = 'zxcvasdfqwer1234';
 document.addEventListener('keydown', function(e) {
-  if (!started) return;
   var i = KEYS.indexOf(e.key.toLowerCase());
-  if (i >= 0) { var pads = document.querySelectorAll('.pad'); if (pads[i]) hit(pads[i], song.pads[i]); }
+  if (i >= 0) {
+    ensureAudio().then(function() {
+      var pads = document.querySelectorAll('.pad');
+      if (pads[i]) hit(pads[i], song.pads[i]);
+    });
+  }
 });
 
 document.addEventListener('touchmove', function(e) { e.preventDefault(); }, { passive: false });
-
-// Loading flow
-var loader = document.getElementById('loader');
-var lsub = document.getElementById('lsub');
-var lfill = document.getElementById('lfill');
-var tapBtn = document.getElementById('tapBtn');
-
-var loadProg = 0;
-var loadIv = setInterval(function() {
-  loadProg += Math.random() * 12 + 5;
-  if (loadProg > 90) loadProg = 90;
-  lfill.style.width = loadProg + '%';
-  lsub.textContent = 'LOADING SAMPLES… ' + Math.floor(loadProg) + '%';
-}, 150);
-
-function showReady() {
-  if (tapBtn.style.display === 'block') return;
-  clearInterval(loadIv);
-  lfill.style.width = '100%';
-  lsub.textContent = pianoReady ? 'PIANO SAMPLES LOADED — TAP TO PLAY' : 'READY — TAP TO PLAY';
-  tapBtn.style.display = 'block';
-}
-
-Tone.loaded().then(showReady);
-setTimeout(showReady, 8000);
-
-async function startApp() {
-  if (started) return;
-  started = true;
-  await Tone.start();
-  Tone.Destination.volume.value = Tone.gainToDb(0.85);
-  loader.classList.add('gone');
-  setTimeout(function() { loader.style.display = 'none'; }, 500);
-  kick.triggerAttackRelease('C1', '32n', Tone.now(), 0.01);
-}
-
-tapBtn.addEventListener('click', startApp);
-tapBtn.addEventListener('touchstart', function(e) { e.preventDefault(); startApp(); }, { passive: false });
 
 buildLCDBar(); buildTabs(); buildPads(); buildKnobs(); updateDisplay();
 
